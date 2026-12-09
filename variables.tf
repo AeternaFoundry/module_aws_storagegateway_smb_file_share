@@ -31,39 +31,56 @@ Optional:
     - vpc_endpoint_dns_name
     - cache_attributes (block):
         - cache_stale_timeout_in_seconds (optional)
+    - timeouts (block):
+        - create (optional)
+        - delete (optional)
+        - update (optional)
 EOT
 
   type = map(object({
     gateway_arn              = string
     location_arn             = string
     role_arn                 = string
-    tags_all                 = optional(map(string))
-    tags                     = optional(map(string))
-    smb_acl_enabled          = optional(bool)
-    requester_pays           = optional(bool)
-    region                   = optional(string)
-    read_only                = optional(bool)
-    oplocks_enabled          = optional(bool)
-    object_acl               = optional(string)
-    notification_policy      = optional(string)
-    kms_key_arn              = optional(string)
-    invalid_user_list        = optional(set(string))
-    valid_user_list          = optional(set(string))
-    guess_mime_type_enabled  = optional(bool)
-    file_share_name          = optional(string)
-    default_storage_class    = optional(string)
-    case_sensitivity         = optional(string)
-    bucket_region            = optional(string)
-    authentication           = optional(string)
-    audit_destination_arn    = optional(string)
-    admin_user_list          = optional(set(string))
     access_based_enumeration = optional(bool)
+    admin_user_list          = optional(set(string))
+    audit_destination_arn    = optional(string)
+    authentication           = optional(string)
+    bucket_region            = optional(string)
+    case_sensitivity         = optional(string)
+    default_storage_class    = optional(string)
+    file_share_name          = optional(string)
+    guess_mime_type_enabled  = optional(bool)
+    invalid_user_list        = optional(set(string))
     kms_encrypted            = optional(bool)
+    kms_key_arn              = optional(string)
+    notification_policy      = optional(string)
+    object_acl               = optional(string)
+    oplocks_enabled          = optional(bool)
+    read_only                = optional(bool)
+    region                   = optional(string)
+    requester_pays           = optional(bool)
+    smb_acl_enabled          = optional(bool)
+    tags                     = optional(map(string))
+    tags_all                 = optional(map(string))
+    valid_user_list          = optional(set(string))
     vpc_endpoint_dns_name    = optional(string)
     cache_attributes = optional(object({
       cache_stale_timeout_in_seconds = optional(number)
     }))
+    timeouts = optional(object({
+      create = optional(string)
+      delete = optional(string)
+      update = optional(string)
+    }))
   }))
+  validation {
+    condition = alltrue([
+      for k, v in var.storagegateway_smb_file_shares : (
+        v.authentication == null || (contains(["ActiveDirectory", "GuestAccess"], v.authentication))
+      )
+    ])
+    error_message = "must be one of: \"ActiveDirectory\", \"GuestAccess\""
+  }
   validation {
     condition = alltrue([
       for k, v in var.storagegateway_smb_file_shares : (
@@ -75,11 +92,19 @@ EOT
   validation {
     condition = alltrue([
       for k, v in var.storagegateway_smb_file_shares : (
+        v.default_storage_class == null || (contains(["S3_INTELLIGENT_TIERING", "S3_ONEZONE_IA", "S3_STANDARD", "S3_STANDARD_IA"], v.default_storage_class))
+      )
+    ])
+    error_message = "must be one of: \"S3_INTELLIGENT_TIERING\", \"S3_ONEZONE_IA\", \"S3_STANDARD\", \"S3_STANDARD_IA\""
+  }
+  validation {
+    condition = alltrue([
+      for k, v in var.storagegateway_smb_file_shares : (
         v.notification_policy == null || ((can(regex("^\\{[\\w\\s:\\{\\}\\[\\]\"]*}$", v.notification_policy))) && (length(v.notification_policy) >= 2 && length(v.notification_policy) <= 100))
       )
     ])
-    error_message = "all of: must be between 2 and 100 characters"
+    error_message = "all of: must match ^\\{[\\w\\s:\\{\\}\\[\\]\"]*}$; must be between 2 and 100 characters"
   }
-  # Note: 9 additional provider-side validators are enforced at apply time but not mirrored as validation{} blocks here (bespoke or non-mechanically-translatable).
+  # Note: 7 additional provider-side validators are enforced at apply time but not mirrored as validation{} blocks here (bespoke or non-mechanically-translatable).
 }
 
